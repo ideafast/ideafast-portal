@@ -9,7 +9,7 @@ const maximumRowsPerSide = 20_000;
 const examplesPerField = 4;
 const commentsPerPage = 25;
 
-interface ComparisonValue {
+export interface ComparisonValue {
     value: unknown;
     label?: string;
     visit: string;
@@ -25,7 +25,7 @@ export interface ComparisonRow {
     anonymized: ComparisonValue | null;
 }
 
-interface DictionaryValue {
+export interface DictionaryValue {
     value: Exclude<FieldReviewValue, null>;
     label?: string;
     unit?: string;
