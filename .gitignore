@@ -58,6 +58,9 @@ typings/
 # Output of 'npm pack'
 *.tgz
 
+# Generated deployment image archive
+/dmp.tar
+
 # Yarn Integrity file
 .yarn-integrity
 

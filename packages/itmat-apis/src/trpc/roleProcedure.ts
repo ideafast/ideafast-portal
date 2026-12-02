@@ -63,7 +63,8 @@ export class RoleRouter {
                     permission: z.number()
                 }))),
                 studyRole: z.optional(z.nativeEnum(enumStudyRoles)),
-                users: z.optional(z.array(z.string()))
+                users: z.optional(z.array(z.string())),
+                allowFileDownload: z.boolean().optional()
             })).mutation(async (opts) => {
                 return await this.permissionCore.createStudyRole(
                     opts.ctx.user,
@@ -72,7 +73,8 @@ export class RoleRouter {
                     opts.input.description,
                     opts.input.dataPermissions,
                     opts.input.studyRole,
-                    opts.input.users
+                    opts.input.users,
+                    opts.input.allowFileDownload
                 );
             }),
             /**
@@ -98,7 +100,8 @@ export class RoleRouter {
                     permission: z.number()
                 }))),
                 studyRole: z.optional(z.nativeEnum(enumStudyRoles)),
-                users: z.optional(z.array(z.string()))
+                users: z.optional(z.array(z.string())),
+                allowFileDownload: z.boolean().optional()
             })).mutation(async (opts) => {
                 return await this.permissionCore.editStudyRole(
                     opts.ctx.user,
@@ -107,7 +110,8 @@ export class RoleRouter {
                     opts.input.description,
                     opts.input.dataPermissions,
                     opts.input.studyRole,
-                    opts.input.users
+                    opts.input.users,
+                    opts.input.allowFileDownload
                 );
             }),
 

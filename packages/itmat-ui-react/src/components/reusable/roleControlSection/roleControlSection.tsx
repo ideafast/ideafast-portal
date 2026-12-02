@@ -41,6 +41,11 @@ export const RoleControlSection: FunctionComponent<{ studyId: string }> = ({ stu
             return record.users.length;
         }
     }, {
+        title: 'File downloads',
+        dataIndex: 'allowFileDownload',
+        key: 'allowFileDownload',
+        render: (allowFileDownload: boolean | undefined) => allowFileDownload === false ? 'Disabled' : 'Allowed'
+    }, {
         title: '',
         dataIndex: 'action',
         key: 'action',
@@ -52,6 +57,7 @@ export const RoleControlSection: FunctionComponent<{ studyId: string }> = ({ stu
     return <div>
         <SubsectionWithComment title='roles' comment={<CreateRoleComponent studyId={studyId} />}>
             <Table
+                rowKey='id'
                 columns={columns}
                 dataSource={getStudyRoles.data}
             >
@@ -62,17 +68,21 @@ export const RoleControlSection: FunctionComponent<{ studyId: string }> = ({ stu
 
 const CreateRoleComponent: React.FC<{ studyId: string }> = ({ studyId }) => {
     const [isModalOn, setIsModalOn] = useState(false);
+    const [form] = useForm();
+    const utils = trpc.useUtils();
     const getUsers = trpc.user.getUsers.useQuery({});
     const createStudyRole = trpc.role.createStudyRole.useMutation({
         onSuccess: () => {
+            void utils.role.getStudyRoles.invalidate({ studyId });
+            void utils.role.getUserRoles.invalidate();
+            setIsModalOn(false);
+            form.resetFields();
             void message.success('Role created successfully');
         },
         onError: () => {
             void message.error('Failed to create role');
         }
     });
-
-    const [form] = useForm();
 
     if (getUsers.isLoading) {
         return <p>Loading...</p>;
@@ -200,6 +210,7 @@ const CreateRoleComponent: React.FC<{ studyId: string }> = ({ studyId }) => {
             >
                 <Form
                     form={form}
+                    initialValues={{ allowFileDownload: true, dataPermissions: [] }}
                     onFinish={(values) => {
                         const variables = {
                             studyId: studyId,
@@ -215,7 +226,8 @@ const CreateRoleComponent: React.FC<{ studyId: string }> = ({ studyId }) => {
                                 permission: el.permission
                             })),
                             studyRole: values.studyRole,
-                            users: values.users
+                            users: values.users,
+                            allowFileDownload: values.allowFileDownload
                         };
                         void createStudyRole.mutate(variables);
                     }}
@@ -254,6 +266,9 @@ const CreateRoleComponent: React.FC<{ studyId: string }> = ({ studyId }) => {
                                 getUsers.data?.map(el => <Select.Option key={el.id} value={el.id} label={`${el.firstname} ${el.lastname}`}>{`${el.firstname} ${el.lastname} ${el.username}`}</Select.Option>)
                             }
                         </Select>
+                    </Form.Item>
+                    <Form.Item name='allowFileDownload' valuePropName='checked'>
+                        <Checkbox>Allow file downloads</Checkbox>
                     </Form.Item>
                     <Form.List name="dataPermissions">
                         {(fields, { add, remove }) => (
@@ -316,10 +331,14 @@ const CreateRoleComponent: React.FC<{ studyId: string }> = ({ studyId }) => {
 
 const EditRoleComponent: React.FC<{ role: IRole }> = ({ role }) => {
     const [isModalOn, setIsModalOn] = useState(false);
+    const utils = trpc.useUtils();
     const getUsers = trpc.user.getUsers.useQuery({});
 
     const editStudyRole = trpc.role.editStudyRole.useMutation({
         onSuccess: () => {
+            void utils.role.getStudyRoles.invalidate({ studyId: role.studyId });
+            void utils.role.getUserRoles.invalidate();
+            setIsModalOn(false);
             void message.success('Role edited successfully');
         },
         onError: () => {
@@ -439,7 +458,7 @@ const EditRoleComponent: React.FC<{ role: IRole }> = ({ role }) => {
 
     return (
         <div>
-            <Button onClick={() => setIsModalOn(true)}>Edit Role</Button>
+            <Button onClick={() => { form.resetFields(); setIsModalOn(true); }}>Edit Role</Button>
             <Modal
                 open={isModalOn}
                 onOk={() => {
@@ -464,7 +483,8 @@ const EditRoleComponent: React.FC<{ role: IRole }> = ({ role }) => {
                                 permission: el.permission
                             })),
                             studyRole: role.studyRole,
-                            users: role.users
+                            users: role.users,
+                            allowFileDownload: role.allowFileDownload ?? true
                         };
                     })()}
                     onFinish={(values) => {
@@ -482,7 +502,8 @@ const EditRoleComponent: React.FC<{ role: IRole }> = ({ role }) => {
                                 permission: el.permission
                             })),
                             studyRole: values.studyRole,
-                            users: values.users
+                            users: values.users,
+                            allowFileDownload: values.allowFileDownload
                         };
                         void editStudyRole.mutate(variables);
                     }}
@@ -521,6 +542,9 @@ const EditRoleComponent: React.FC<{ role: IRole }> = ({ role }) => {
                                 getUsers.data?.map(el => <Select.Option key={el.id} value={el.id} label={`${el.firstname} ${el.lastname}`}>{`${el.firstname} ${el.lastname} ${el.username}`}</Select.Option>)
                             }
                         </Select>
+                    </Form.Item>
+                    <Form.Item name='allowFileDownload' valuePropName='checked'>
+                        <Checkbox>Allow file downloads</Checkbox>
                     </Form.Item>
                     <Form.List name="dataPermissions">
                         {(fields, { add, remove }) => (

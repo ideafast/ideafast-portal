@@ -2,6 +2,8 @@ import { FunctionComponent } from 'react';
 import { Route, Routes, Navigate } from 'react-router-dom';
 import { DatasetDetailPage } from '../datasetDetail';
 import { DatasetListPage } from '../datasetList';
+import { DataExplorerPage } from '../dataExplorer';
+import { AnonymizationPage } from '../anonymization';
 import { UserPage } from '../users';
 import { LogPage } from '../log';
 import { ProfilePage } from '../profile';
@@ -19,12 +21,14 @@ export const MainPanel: FunctionComponent = () => {
             <Routes>
                 <Route path='/datasets/:studyId/*' element={<DatasetDetailPage />} />
                 <Route path='/datasets' element={<DatasetListPage />} />
+                <Route path='/data-explorer' element={<DataExplorerPage />} />
                 <Route element={
                     <ProtectedRoute
                         restrictedUserTypes={['GUEST']}
                         redirectPath="/datasets" // Redirect to datasets instead of access denied
                     />
                 }>
+                    <Route path='/anonymization' element={<AnonymizationPage />} />
                     <Route path='/users' element={<UserPage />} />
                     <Route path='/users/:userId' element={<UserPage />} />
                     <Route path='/logs' element={<LogPage />} />

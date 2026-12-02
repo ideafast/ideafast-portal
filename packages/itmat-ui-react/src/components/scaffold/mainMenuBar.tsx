@@ -2,7 +2,7 @@ import { FunctionComponent } from 'react';
 import { NavLink } from 'react-router-dom';
 import { enumUserTypes } from '@itmat-broker/itmat-types';
 import css from './scaffold.module.css';
-import { DatabaseOutlined, TeamOutlined, PoweroffOutlined, HistoryOutlined, SettingOutlined, DesktopOutlined, WarningTwoTone, CloudOutlined, ApartmentOutlined, ClusterOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
+import { DatabaseOutlined, TableOutlined, SwapOutlined, TeamOutlined, PoweroffOutlined, HistoryOutlined, SettingOutlined, DesktopOutlined, WarningTwoTone, CloudOutlined, ApartmentOutlined, ClusterOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import LoadSpinner from '../reusable/loadSpinner';
 import dayjs from 'dayjs';
 import { Collapse, Tooltip } from 'antd';
@@ -37,6 +37,16 @@ export const MainMenuBar: FunctionComponent = () => {
                 <div className={css.button}><DatabaseOutlined /> Datasets</div>
             </NavLink>
         </div>
+        <div>
+            <NavLink to='/data-explorer' title='Data Explorer' className={({ isActive }) => isActive ? css.clickedButton : undefined}>
+                <div className={css.button}><TableOutlined /> Data Explorer</div>
+            </NavLink>
+        </div>
+        {whoAmI.data.type !== enumUserTypes.GUEST && <div>
+            <NavLink to='/anonymization' title='Anonymization' className={({ isActive }) => isActive ? css.clickedButton : undefined}>
+                <div className={css.button}><SwapOutlined /> Anonymization</div>
+            </NavLink>
+        </div>}
         <div>
             <NavLink to='/profile' title='My account' className={({ isActive }) => isActive ? css.clickedButton : undefined}>
                 <div className={css.button}>

@@ -8,6 +8,7 @@ export interface IDatabaseBaseConfig {
     collections: {
         [collectionDescription: string]: string  // collection name
     };
+    optionalCollections?: string[]; // Configured collection keys that may be absent in MongoDB at startup.
 }
 
 export interface IDatabase<Conf, Colls> {
@@ -92,9 +93,9 @@ export class Database<configType extends IDatabaseBaseConfig, C = Record<keyof c
             throw new Error('Config Missing.');
         }
         const collectionList: string[] = (await this.db.listCollections({}).toArray()).map((el) => el.name);
-        for (const each of Object.values(this.config.collections)) {
-            if (!collectionList.includes(each)) {
-                throw new CustomError(`Collection ${each} does not exist.`);
+        for (const [key, name] of Object.entries(this.config.collections)) {
+            if (!collectionList.includes(name) && !this.config.optionalCollections?.includes(key)) {
+                throw new CustomError(`Collection ${name} does not exist.`);
             }
         }
     }

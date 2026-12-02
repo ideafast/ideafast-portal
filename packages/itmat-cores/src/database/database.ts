@@ -1,6 +1,7 @@
 import type { IField, IFile, IJob, ILog, IOrganisation, IProject, IPubkey, IQueryEntry, IRole, IStudy, IUser, IStandardization, IConfig, IData, IDrive, ICache, IDomain, IOntologyTree, IBase, IWebAuthn, IInstance} from '@itmat-broker/itmat-types';
 import { Database as DatabaseBase, IDatabaseBaseConfig } from '@itmat-broker/itmat-commons';
 import type { Collection } from 'mongodb';
+import type { ComparisonPair, ComparisonSubject, ReviewComment } from './anonymization';
 
 export interface IDatabaseConfig extends IDatabaseBaseConfig {
     collections: {
@@ -25,7 +26,9 @@ export interface IDatabaseConfig extends IDatabaseBaseConfig {
         domains_collection: string,
         doc_collection: string,
         webauthn_collection: string,
-        instance_collection: string
+        instance_collection: string,
+        anonymization_config_collection?: string,
+        anonymization_comments_collection?: string
     };
 }
 
@@ -53,5 +56,7 @@ export interface IDatabaseCollectionConfig {
     docs_collection: Collection<IBase>
     webauthn_collection: Collection<IWebAuthn>
     instance_collection: Collection<IInstance>
+    anonymization_config_collection?: Collection<ComparisonPair | ComparisonSubject>
+    anonymization_comments_collection?: Collection<ReviewComment>
 }
 export type DBType = DatabaseBase<IDatabaseBaseConfig, IDatabaseCollectionConfig>;

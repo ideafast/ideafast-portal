@@ -5,6 +5,8 @@
 // @ts-nocheck
 
 import request from 'supertest';
+import { generateKeyPairSync } from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import { print } from 'graphql';
 import { connectAdmin, connectUser, connectAgent } from './_loginHelper';
 import { db } from '../../src/database/database';
@@ -664,6 +666,39 @@ if (global.hasMinio) {
                     await mongoClient.collection<IField>(config.database.collections.field_dictionary_collection).deleteMany({});
                     await mongoClient.collection<IFile>(config.database.collections.files_collection).deleteMany({});
                     await mongoClient.collection<IData>(config.database.collections.data_collection).deleteMany({});
+                });
+
+                test('Study roles separate metadata access from downloads for sessions and API tokens', async () => {
+                    const role = await db.collections.roles_collection.findOne({ studyId: createdStudy.id, users: authorisedUserProfile.id });
+                    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+                    const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' });
+                    await db.collections.pubkeys_collection.insertOne({
+                        id: uuid(), jwtPubkey: publicKeyPem, associatedUserId: authorisedUserProfile.id, life: { deletedTime: null }
+                    });
+                    const token = jwt.sign({ publicKey: publicKeyPem }, privateKey, { algorithm: 'RS256', expiresIn: '5m' });
+                    const path = `/file/${createdFile.id}`;
+                    const downloadUsingToken = () => request(app).get(path).set('Authorization', `Bearer ${token}`);
+                    await downloadUsingToken().expect(200); // Legacy role has no download flag.
+
+                    await admin.post('/trpc/role.editStudyRole').send({ roleId: role.id, allowFileDownload: false }).expect(200);
+                    await admin.post('/trpc/role.editStudyRole').send({ roleId: role.id, description: 'Metadata only' }).expect(200);
+                    await authorisedUser.get(path).expect(403);
+                    await downloadUsingToken().expect(403);
+
+                    const query = new URLSearchParams({ input: JSON.stringify({ studyId: createdStudy.id, useCache: false }) });
+                    const files = await authorisedUser.get(`/trpc/data.getFiles?${query}`).expect(200);
+                    expect(files.body.result.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: createdFile.id })]));
+
+                    const denied = await db.collections.log_collection.findOne({
+                        'event': 'FileDownload', 'status': 'FAIL', 'parameters.fileId': createdFile.id
+                    });
+                    expect(denied?.requester).toBe(authorisedUserProfile.username);
+
+                    const extraRole = await admin.post('/trpc/role.createStudyRole').send({
+                        studyId: createdStudy.id, name: 'Download access', users: [authorisedUserProfile.id], allowFileDownload: true
+                    }).expect(200);
+                    expect(extraRole.body.result.data.allowFileDownload).toBe(true);
+                    await downloadUsingToken().expect(200);
                 });
 
                 test('Delete file from study (admin) should fail', async () => {

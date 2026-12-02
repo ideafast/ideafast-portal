@@ -38,6 +38,11 @@ export interface IRole extends IBase {
     dataPermissions: IDataPermission[]; // or
     studyRole: enumStudyRoles;
     users: string[];
+    allowFileDownload?: boolean;
+}
+
+export function canDownloadStudyFiles(roles: IRole[]): boolean {
+    return roles.some(role => role.allowFileDownload !== false);
 }
 
 // read - write - delete

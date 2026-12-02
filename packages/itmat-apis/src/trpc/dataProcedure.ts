@@ -1,7 +1,7 @@
 import { FileUploadSchema, IAST, enumASTNodeTypes, enumConditionOps, enumDataTransformationOperation, enumDataTypes, enumMathOps } from '@itmat-broker/itmat-types';
 import { z } from 'zod';
 import { TRPCBaseProcedure, TRPCRouter } from './trpc';
-import { DataCore } from '@itmat-broker/itmat-cores';
+import { AnonymizationCore, DataCore } from '@itmat-broker/itmat-cores';
 
 const ZAST: z.ZodType<IAST> = z.lazy(() => z.object({
     type: z.nativeEnum(enumASTNodeTypes),
@@ -53,6 +53,14 @@ const ZDataClipInput = z.object({
     properties: z.optional(z.any())
 });
 
+const ZReviewTarget = z.object({
+    pairId: z.string().min(1).max(128),
+    revision: z.string().regex(/^[a-f\d]{64}$/),
+    fieldId: z.string().min(1).max(256),
+    subjectId: z.string().regex(/^[a-f\d]{24}$/).optional(),
+    rowId: z.string().regex(/^[a-f\d]{64}$/).optional()
+}).refine(target => !target.rowId || !!target.subjectId);
+
 export class DataRouter {
     baseProcedure: TRPCBaseProcedure;
     router: TRPCRouter;
@@ -64,7 +72,44 @@ export class DataRouter {
     }
 
     _router() {
+        const anonymization = new AnonymizationCore(this.dataCore);
+        const comparisonProcedure = this.baseProcedure.use(async ({ ctx, next }) => {
+            ctx.res?.setHeader('Cache-Control', 'no-store');
+            return next();
+        });
         return this.router({
+            getAnonymizationComparisons: comparisonProcedure.query(async ({ ctx }) =>
+                anonymization.list(ctx.req?.user ?? ctx.user)
+            ),
+            getAnonymizationOverview: comparisonProcedure.input(z.object({
+                pairId: z.string().min(1).max(128), includeSubjects: z.boolean().optional()
+            })).query(async ({ ctx, input }) => anonymization.overview(ctx.req?.user ?? ctx.user, input.pairId, input.includeSubjects)),
+            getAnonymizationFieldRules: comparisonProcedure.input(z.object({
+                pairId: z.string().min(1).max(128), table: z.string().min(1).max(256)
+            })).query(async ({ ctx, input }) => anonymization.fieldRules(ctx.req?.user ?? ctx.user, input.pairId, input.table)),
+            getAnonymizationFieldMappings: comparisonProcedure.input(z.object({
+                pairId: z.string().min(1).max(128), table: z.string().min(1).max(256), fieldId: z.string().min(1).max(256)
+            })).query(async ({ ctx, input }) => anonymization.fieldMappings(ctx.req?.user ?? ctx.user, input.pairId, input.table, input.fieldId)),
+            getAnonymizationComparison: comparisonProcedure.input(z.object({
+                pairId: z.string().min(1).max(128),
+                subjectId: z.string().regex(/^[a-f\d]{24}$/i),
+                table: z.string().min(1).max(256)
+            })).query(async ({ ctx, input }) =>
+                anonymization.compare(ctx.req?.user ?? ctx.user, input.pairId, input.subjectId, input.table)
+            ),
+            getAnonymizationReviewComments: comparisonProcedure.input(z.object({
+                target: ZReviewTarget,
+                cursor: z.object({ id: z.string().uuid(), createdAt: z.number().int().nonnegative() }).optional()
+            })).query(async ({ ctx, input }) =>
+                anonymization.reviewComments(ctx.req?.user ?? ctx.user, input.target, input.cursor)
+            ),
+            addAnonymizationReviewComment: comparisonProcedure.input(z.object({
+                target: ZReviewTarget,
+                requestId: z.string().uuid(),
+                body: z.string().trim().min(1).max(4000)
+            })).mutation(async ({ ctx, input }) =>
+                anonymization.addReviewComment(ctx.req?.user ?? ctx.user, input.target, input.requestId, input.body)
+            ),
             /**
              * Get the list of fields of a study.
              *

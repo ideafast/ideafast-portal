@@ -97,16 +97,6 @@ export class DataCore {
             );
         }
 
-        const regularExpressions: string[] = [];
-        for (const role of roles) {
-            for (const permission of role.dataPermissions) {
-                for (const fieldRE of permission.fields) {
-                    if ((permission.permission & 4) === 4) {
-                        regularExpressions.push(fieldRE);
-                    }
-                }
-            }
-        }
         let availableDataVersions: Array<string | null> = [];
         if (dataVersion === null) {
             availableDataVersions.push(null);
@@ -117,11 +107,23 @@ export class DataCore {
         } else {
             availableDataVersions = (study.currentDataVersion === -1 ? [] : study.dataVersions.filter((__unused__el, index) => index <= study.currentDataVersion)).map(el => el.id);
         }
+        return this.getStudyFieldsForRoles(roles, studyId, availableDataVersions, selectedFields);
+    }
+
+    private async getStudyFieldsForRoles(roles: IRole[], studyId: string, dataVersions: Array<string | null>, selectedFields?: string[]) {
+        const readablePatterns = roles.flatMap(role => role.dataPermissions
+            .filter(permission => (permission.permission & 4) === 4)
+            .flatMap(permission => permission.fields.map(pattern => new RegExp(pattern))));
+        if (readablePatterns.length === 0 || selectedFields?.length === 0) {
+            return [];
+        }
+
         const fields = await this.db.collections.field_dictionary_collection.aggregate<IField>([{
             $match: {
                 $and: [
-                    { studyId: studyId, dataVersion: { $in: availableDataVersions } },
-                    { fieldId: selectedFields ? { $in: selectedFields } : { $in: regularExpressions.map(el => new RegExp(el)) } },
+                    { studyId, dataVersion: { $in: dataVersions } },
+                    { fieldId: { $in: readablePatterns } },
+                    ...(selectedFields ? [{ fieldId: { $in: selectedFields } }] : []),
                     { fieldId: { $in: [new RegExp('^.*$')] } }
                 ]
             }
@@ -1165,7 +1167,6 @@ export class DataCore {
         }
 
         const readFiles = async () => {
-            let fieldIds: string[] | undefined = selectedFieldIds;
             let availableDataVersions: Array<string | null> = [];
             if (dataVersion === null) {
                 availableDataVersions.push(null);
@@ -1177,26 +1178,14 @@ export class DataCore {
                 availableDataVersions = (study.currentDataVersion === -1 ? [] : study.dataVersions.filter((__unused__el, index) => index <= study.currentDataVersion)).map(el => el.id);
                 availableDataVersions.push(null);
             }
-            if (!fieldIds) {
-                fieldIds = (await this.getStudyFields(requester, studyId, availableDataVersions)).filter(el => el.dataType === enumDataTypes.FILE).map(el => el.fieldId);
-            } else {
-                const fields = (await this.getStudyFields(requester, studyId, availableDataVersions)).filter(el => el.dataType === enumDataTypes.FILE).map(el => el.fieldId);
-                fieldIds = fieldIds.filter(el => fields.includes(el));
-            }
+            const fileFields = (await this.getStudyFieldsForRoles(roles, studyId, availableDataVersions, selectedFieldIds))
+                .filter(field => field.dataType === enumDataTypes.FILE);
+            const availableFileIds = new Set(fileFields.map(field => field.fieldId));
+            const fieldIds = selectedFieldIds?.filter(id => availableFileIds.has(id)) ?? Array.from(availableFileIds);
             if (fieldIds.length === 0) {
                 return [];
             }
-            const fileDataRecords: IData[] = (await this.getData(
-                requester,
-                studyId,
-                fieldIds,
-                availableDataVersions,
-                undefined,
-                false
-            )) as unknown as IData[];
-            if (!Array.isArray(fileDataRecords)) {
-                return [];
-            }
+            const fileDataRecords = await this.getDataByRoles(requester, roles, studyId, availableDataVersions, fieldIds, false, fileFields);
             const batchSize = 10000; // Define a suitable batch size
             const promises: Promise<Partial<IFile>[]>[] = [];
 
@@ -1273,7 +1262,7 @@ export class DataCore {
     }
 
 
-    public async getDataByRoles(requester: IUserWithoutToken, roles: IRole[], studyId: string, dataVersions: Array<string | null>, fieldIds?: string[], fromCold?: boolean) {
+    public async getDataByRoles(requester: IUserWithoutToken, roles: IRole[], studyId: string, dataVersions: Array<string | null>, fieldIds?: string[], fromCold?: boolean, resolvedFields?: IField[]) {
         const matchFilter: Filter<IData> = {
             studyId: studyId,
             dataVersion: { $in: dataVersions }
@@ -1307,7 +1296,7 @@ export class DataCore {
             roleArr.push({ $or: permissionArr });
         }
 
-        const availableFields = (await this.getStudyFields(requester, studyId, dataVersions)).reduce((a, c) => {
+        const availableFields = (resolvedFields ?? await this.getStudyFields(requester, studyId, dataVersions)).reduce((a, c) => {
             a[c.fieldId] = c;
             return a;
         }, {});

@@ -422,6 +422,46 @@ if (global.hasMinio) {
             expect(response.body.result.data).toHaveLength(1);
             expect(response.body.result.data[0].fieldId).toBe('1');
         });
+        test('Get files reuses the requested field definitions and preserves version and role filtering', async () => {
+            const life = (createdTime, deletedTime = null) => ({ createdTime, deletedTime, createdUser: enumUserTypes.SYSTEM });
+            const field = (fieldId, dataVersion, createdTime, dataType = enumDataTypes.FILE, deletedTime = null) => ({
+                id: uuid(), studyId: study.id, fieldId, fieldName: fieldId, dataVersion, dataType,
+                properties: [{ name: 'sampleKey' }], life: life(createdTime, deletedTime)
+            });
+            await db.collections.field_dictionary_collection.insertMany([
+                field('1-files', 'v1', 1),
+                field('1-retired', 'v1', 1), field('1-retired', 'v2', 2, enumDataTypes.FILE, 2),
+                field('1-retyped', 'v1', 1), field('1-retyped', 'v2', 2, enumDataTypes.INTEGER),
+                field('1-unrequested', 'v1', 1), field('2-restricted', 'v1', 1)
+            ]);
+            const ref = (fieldId, value, sampleKey, dataVersion = 'v1', createdTime = 1, deletedTime = null) => ({
+                id: uuid(), studyId: study.id, fieldId, value, dataVersion,
+                properties: { sampleKey }, life: life(createdTime, deletedTime)
+            });
+            const refs = [
+                ref('1-files', 'old', 'a'), ref('1-files', 'latest', 'a', 'v2', 2),
+                ref('1-files', 'another-key', 'b'),
+                ref('1-files', 'removed', 'c'), ref('1-files', null, 'c', 'v2', 2, 2),
+                ref('1-retired', 'retired', 'a'), ref('1-retyped', 'retyped', 'a'),
+                ref('1-unrequested', 'unrequested', 'a'), ref('2-restricted', 'restricted', 'a')
+            ];
+            await db.collections.data_collection.insertMany(refs);
+            await db.collections.files_collection.insertMany(refs.filter(row => row.value !== null)
+                .map(({ value }) => ({ id: value, studyId: study.id, fileName: value })));
+
+            const params = encodeQueryParams({ studyId: study.id, versionId: ['v1', 'v2'], fieldIds: ['1-files', '1-retired', '1-retyped', '2-restricted'] });
+            const dictionary = jest.spyOn(db.collections.field_dictionary_collection, 'aggregate');
+            try {
+                const response = await authorisedUser.get('/trpc/data.getFiles?input=' + params).expect(200);
+                expect(response.body.result.data.map(row => row.id).sort()).toEqual(['another-key', 'latest']);
+                expect(dictionary).toHaveBeenCalledTimes(1);
+            } finally {
+                dictionary.mockRestore();
+            }
+
+            const fields = await authorisedUser.get('/trpc/data.getStudyFields?input=' + params).expect(200);
+            expect(fields.body.result.data.map(row => row.fieldId).sort()).toEqual(['1-files', '1-retyped']);
+        });
         test('Get fields (versioned)', async () => {
             await authorisedUser.post('/trpc/data.createStudyField')
                 .send({

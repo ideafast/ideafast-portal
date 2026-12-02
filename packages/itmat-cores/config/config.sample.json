@@ -3,7 +3,10 @@
     "database": {
         "mongo_url": "mongodb://localhost:27017",
         "database": "itmat",
+        "optionalCollections": ["anonymization_config_collection", "anonymization_comments_collection"],
         "collections": {
+            "anonymization_config_collection": "ANONYMIZATION_CONFIG_COLLECTION",
+            "anonymization_comments_collection": "ANONYMIZATION_COMMENTS_COLLECTION",
             "jobs_collection": "JOB_COLLECTION",
             "users_collection": "USER_COLLECTION",
             "organisations_collection": "ORGANISATION_COLLECTION",

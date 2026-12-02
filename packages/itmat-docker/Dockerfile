@@ -13,7 +13,7 @@ RUN npm install --omit=dev --legacy-peer-deps
 RUN mkdir ./config
 
 COPY ./packages/itmat-docker/launcher.js ./
-COPY ./dist/packages/itmat-interface/interface* ./
+COPY ./dist/packages/itmat-interface/*.js ./
 COPY ./dist/packages/itmat-job-executor/executor* ./
 COPY ./dist/packages/itmat-ui-react/* ./
 

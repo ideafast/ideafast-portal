@@ -1,7 +1,7 @@
 import React, { FunctionComponent, useState } from 'react';
 import { Progress, Button, Table, List, Modal, Upload, Form, Select, Input, notification, message, Typography, Tooltip } from 'antd';
 import { CloudDownloadOutlined, InboxOutlined, NumberOutlined } from '@ant-design/icons';
-import { enumConfigType, IStudyConfig, IStudy, IField, enumDataTypes, IStudyFileBlock, enumUserTypes, IUserWithoutToken, deviceTypes, enumStudyBlockColumnValueType, IFile } from '@itmat-broker/itmat-types';
+import { enumConfigType, IStudyConfig, IStudy, IField, enumDataTypes, IStudyFileBlock, enumUserTypes, IUserWithoutToken, deviceTypes, enumStudyBlockColumnValueType, IFile, canDownloadStudyFiles } from '@itmat-broker/itmat-types';
 import LoadSpinner from '../../../reusable/loadSpinner';
 import css from './fileRepo.module.css';
 import { trpc } from '../../../../utils/trpc';
@@ -19,8 +19,12 @@ const { Option } = Select;
 
 export const FileRepositoryTabContent: FunctionComponent<{ study: IStudy }> = ({ study }) => {
     const whoAmI = trpc.user.whoAmI.useQuery();
+    const userId = whoAmI.data?.id;
+    const userRoles = trpc.role.getUserRoles.useQuery({ userId: userId ?? '', studyId: study.id }, { enabled: !!userId });
     const getStudyConfig = trpc.config.getConfig.useQuery({ configType: enumConfigType.STUDYCONFIG, key: study.id, useDefault: true });
-    const getStudyFields = trpc.data.getStudyFields.useQuery({ studyId: study.id });
+    const fileBlocks = (getStudyConfig.data?.properties as IStudyConfig | undefined)?.defaultFileBlocks ?? [];
+    const fileFieldIds = Array.from(new Set(fileBlocks.flatMap(block => block.fieldIds)));
+    const getStudyFields = trpc.data.getStudyFields.useQuery({ studyId: study.id, fieldIds: fileFieldIds }, { enabled: fileFieldIds.length > 0 });
 
     if (whoAmI.isLoading || getStudyConfig.isLoading || getStudyFields.isLoading) {
         return <>
@@ -61,13 +65,14 @@ export const FileRepositoryTabContent: FunctionComponent<{ study: IStudy }> = ({
             </List.Item>
         </List>
         {
-            (getStudyConfig.data ? (getStudyConfig.data.properties as IStudyConfig).defaultFileBlocks : []).map((block, index) => (
+            fileBlocks.map((block, index) => (
                 <FileBlock
                     key={`Fileblock_${index}`}
                     user={whoAmI.data}
                     fields={getStudyFields.data ?? []}
                     study={study}
                     block={block}
+                    allowFileDownload={canDownloadStudyFiles(userRoles.data ?? [])}
                 />
             ))
         }
@@ -291,7 +296,7 @@ export const UploadFileComponent: FunctionComponent<{ study: IStudy, fields: IFi
     </div >);
 };
 
-export const FileBlock: FunctionComponent<{ user: IUserWithoutToken, fields: IField[], study: IStudy, block: IStudyFileBlock }> = ({ user, fields, study, block }) => {
+export const FileBlock: FunctionComponent<{ user: IUserWithoutToken, fields: IField[], study: IStudy, block: IStudyFileBlock, allowFileDownload: boolean }> = ({ user, fields, study, block, allowFileDownload }) => {
     const [isUploading, setIsUploading] = useState(false);
     const queryClient = useQueryClient();
     const [progress, setProgress] = useState(0);
@@ -334,7 +339,7 @@ export const FileBlock: FunctionComponent<{ user: IUserWithoutToken, fields: IFi
         return <div>An error occured.</div>;
     }
 
-    const columns = generateTableColumns(block, searchedKeyword);
+    const columns = generateTableColumns(block, searchedKeyword, allowFileDownload);
     if (user.type === enumUserTypes.ADMIN) {
         columns.push({
             title: '',
@@ -716,7 +721,7 @@ type CustomColumnType = {
     render?: (value, record) => React.ReactNode;
 };
 
-function generateTableColumns(block: IStudyFileBlock, searchedKeyword: string | undefined) {
+function generateTableColumns(block: IStudyFileBlock, searchedKeyword: string | undefined, allowFileDownload: boolean) {
     const columns: CustomColumnType[] = [{
         title: 'File Name',
         dataIndex: 'fileName',
@@ -795,19 +800,21 @@ function generateTableColumns(block: IStudyFileBlock, searchedKeyword: string | 
         // width: '8rem',
         key: 'delete'
     });
-    columns.push({
-        title: '',
-        dataIndex: 'download',
-        key: 'download',
-        render: (__unused__value, record) => {
-            return <Button
-                icon={<CloudDownloadOutlined />}
-                download={`${record.fileName}`}
-                href={`/file/${record.id}`}>
-                Download
-            </Button>;
-        }
-    });
+    if (allowFileDownload) {
+        columns.push({
+            title: '',
+            dataIndex: 'download',
+            key: 'download',
+            render: (__unused__value, record) => {
+                return <Button
+                    icon={<CloudDownloadOutlined />}
+                    download={`${record.fileName}`}
+                    href={`/file/${record.id}`}>
+                    Download
+                </Button>;
+            }
+        });
+    }
 
     return columns;
 }

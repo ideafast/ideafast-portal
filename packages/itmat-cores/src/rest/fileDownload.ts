@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { CoreError, ILog, IUserWithoutToken, defaultSettings, enumAPIResolver, enumCoreErrors, enumEventStatus, enumEventType, enumFileCategories } from '@itmat-broker/itmat-types';
+import { CoreError, ILog, IUserWithoutToken, canDownloadStudyFiles, defaultSettings, enumAPIResolver, enumCoreErrors, enumEventStatus, enumEventType, enumFileCategories } from '@itmat-broker/itmat-types';
 import jwt from 'jsonwebtoken';
 import { userRetrieval } from '../authentication/pubkeyAuthentication';
 import { DBType } from '../database/database';
@@ -116,6 +116,12 @@ export class FileDownloadController {
                             ...log,
                             errors: 'You do not have the necessary permission.'
                         });
+                        return;
+                    }
+                    if (file.fileCategory === enumFileCategories.STUDY_DATA_FILE && !canDownloadStudyFiles(roles)) {
+                        const error = 'You do not have permission to download study files.';
+                        await this._db.collections.log_collection.insertOne({ ...log, errors: error });
+                        res.status(403).json({ error });
                         return;
                     }
                 }

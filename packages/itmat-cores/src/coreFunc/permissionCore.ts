@@ -136,7 +136,7 @@ export class PermissionCore {
      * @param users - The users of the role.
      * @returns IRole
      */
-    public async createStudyRole(requester: IUserWithoutToken | undefined, studyId: string, name: string, description?: string, dataPermissions?: IDataPermission[], studyRole?: enumStudyRoles, users?: string[]) {
+    public async createStudyRole(requester: IUserWithoutToken | undefined, studyId: string, name: string, description?: string, dataPermissions?: IDataPermission[], studyRole?: enumStudyRoles, users?: string[], allowFileDownload?: boolean) {
         if (!requester) {
             throw new CoreError(
                 enumCoreErrors.NOT_LOGGED_IN,
@@ -165,6 +165,7 @@ export class PermissionCore {
             }],
             studyRole: studyRole ?? enumStudyRoles.STUDY_USER,
             users: users ?? [],
+            ...(allowFileDownload !== undefined && { allowFileDownload }),
             life: {
                 createdTime: Date.now(),
                 createdUser: requester.id,
@@ -191,7 +192,7 @@ export class PermissionCore {
      *
      * @returns IRole
      */
-    public async editStudyRole(requester: IUserWithoutToken | undefined, roleId: string, name?: string, description?: string, dataPermissions?: IDataPermission[], studyRole?: enumStudyRoles, users?: string[]) {
+    public async editStudyRole(requester: IUserWithoutToken | undefined, roleId: string, name?: string, description?: string, dataPermissions?: IDataPermission[], studyRole?: enumStudyRoles, users?: string[], allowFileDownload?: boolean) {
         if (!requester) {
             throw new CoreError(
                 enumCoreErrors.NOT_LOGGED_IN,
@@ -220,7 +221,8 @@ export class PermissionCore {
                 description: description ?? role.description,
                 dataPermissions: dataPermissions ?? role.dataPermissions,
                 studyRole: studyRole ?? role.studyRole,
-                users: users ?? role.users
+                users: users ?? role.users,
+                ...(allowFileDownload !== undefined && { allowFileDownload })
             }
         }, {
             returnDocument: 'after'

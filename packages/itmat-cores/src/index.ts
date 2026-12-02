@@ -7,6 +7,7 @@ export * from './coreFunc/fileCore';
 export * from './coreFunc/studyCore';
 export * from './coreFunc/userCore';
 export * from './coreFunc/dataCore';
+export * from './coreFunc/anonymizationCore';
 export * from './coreFunc/transformationCore';
 export * from './coreFunc/permissionCore';
 export * from './coreFunc/logCore';
